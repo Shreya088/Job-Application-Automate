@@ -3,20 +3,30 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: JobSwipe API - job scraping, resume matching, and swipe actions
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: resume
+    description: Resume management
+  - name: jobs
+    description: Job listings and actions
+  - name: sources
+    description: Custom job sources (company career pages)
+  - name: stats
+    description: Dashboard statistics
+  - name: preferences
+    description: User job-hunt preferences
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +34,501 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /resume:
+    get:
+      operationId: getResume
+      tags: [resume]
+      summary: Get the current resume
+      responses:
+        "200":
+          description: Current resume
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+        "404":
+          description: No resume uploaded yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: uploadResume
+      tags: [resume]
+      summary: Upload or replace the resume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeInput"
+      responses:
+        "201":
+          description: Resume saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List jobs with optional filters
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [new, applied, passed]
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: minMatchScore
+          in: query
+          schema:
+            type: number
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+      responses:
+        "200":
+          description: Paginated job list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobListResponse"
+
+  /jobs/scrape:
+    post:
+      operationId: triggerScrape
+      tags: [jobs]
+      summary: Trigger a job scraping run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScrapeInput"
+      responses:
+        "202":
+          description: Scrape accepted and started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScrapeResult"
+        "400":
+          description: No resume uploaded - required for matching
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a single job by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /jobs/{id}/apply:
+    post:
+      operationId: applyJob
+      tags: [jobs]
+      summary: Mark a job as applied (swipe right)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Job marked as applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /jobs/{id}/pass:
+    post:
+      operationId: passJob
+      tags: [jobs]
+      summary: Mark a job as passed (swipe left)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Job marked as passed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /preferences:
+    get:
+      operationId: getPreferences
+      tags: [preferences]
+      summary: Get user job-hunt preferences
+      responses:
+        "200":
+          description: Current preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+    put:
+      operationId: updatePreferences
+      tags: [preferences]
+      summary: Save user job-hunt preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserPreferencesInput"
+      responses:
+        "200":
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+
+  /sources:
+    get:
+      operationId: listSources
+      tags: [sources]
+      summary: List all custom job sources
+      responses:
+        "200":
+          description: List of job sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobSource"
+    post:
+      operationId: createSource
+      tags: [sources]
+      summary: Add a custom company career page source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSourceInput"
+      responses:
+        "201":
+          description: Source created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSource"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sources/{id}:
+    delete:
+      operationId: deleteSource
+      tags: [sources]
+      summary: Remove a custom job source
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Source deleted
+        "404":
+          description: Source not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Aggregated stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Resume:
+      type: object
+      required: [id, fileName, rawText, createdAt, updatedAt]
+      properties:
+        id:
+          type: number
+        fileName:
+          type: string
+        rawText:
+          type: string
+        parsedSkills:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ResumeInput:
+      type: object
+      required: [rawText]
+      properties:
+        fileName:
+          type: string
+        rawText:
+          type: string
+
+    Job:
+      type: object
+      required: [id, title, company, url, sourceType, status, scrapedAt]
+      properties:
+        id:
+          type: number
+        title:
+          type: string
+        company:
+          type: string
+        description:
+          type: ["string", "null"]
+        url:
+          type: string
+        sourceType:
+          type: string
+          enum: [linkedin, indeed, wellfound, naukri, company, rocketship, other]
+        sourceName:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        salaryRange:
+          type: ["string", "null"]
+        postedAt:
+          type: ["string", "null"]
+        matchScore:
+          type: ["number", "null"]
+        matchReason:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [new, applied, passed]
+        scrapedAt:
+          type: string
+
+    JobListResponse:
+      type: object
+      required: [jobs, total, page, limit]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: number
+        page:
+          type: number
+        limit:
+          type: number
+
+    ScrapeInput:
+      type: object
+      properties:
+        keywords:
+          type: string
+        location:
+          type: string
+        sources:
+          type: array
+          items:
+            type: string
+            enum: [linkedin, indeed, wellfound, naukri, company, rocketship]
+
+    ScrapeResult:
+      type: object
+      required: [message, jobsFound]
+      properties:
+        message:
+          type: string
+        jobsFound:
+          type: number
+
+    JobSource:
+      type: object
+      required: [id, name, url, isActive, createdAt]
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        url:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+
+    JobSourceInput:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+
+    Stats:
+      type: object
+      required: [totalJobs, newJobs, appliedJobs, passedJobs, avgMatchScore, bySource, topMatchJobs]
+      properties:
+        totalJobs:
+          type: number
+        newJobs:
+          type: number
+        appliedJobs:
+          type: number
+        passedJobs:
+          type: number
+        avgMatchScore:
+          type: ["number", "null"]
+        bySource:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCount"
+        topMatchJobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+
+    SourceCount:
+      type: object
+      required: [source, count]
+      properties:
+        source:
+          type: string
+        count:
+          type: number
+
+    UserPreferences:
+      type: object
+      required: [id, jobTitle, location, openToRemote, companyType, companySize, experienceLevel, additionalKeywords, updatedAt]
+      properties:
+        id:
+          type: number
+        jobTitle:
+          type: string
+        location:
+          type: string
+        openToRemote:
+          type: boolean
+        companyType:
+          type: string
+          enum: [startup, scaleup, enterprise, any]
+        companySize:
+          type: string
+          enum: [small, medium, large, any]
+        experienceLevel:
+          type: string
+          enum: [junior, mid, senior, any]
+        additionalKeywords:
+          type: string
+        updatedAt:
+          type: string
+
+    UserPreferencesInput:
+      type: object
+      properties:
+        jobTitle:
+          type: string
+        location:
+          type: string
+        openToRemote:
+          type: boolean
+        companyType:
+          type: string
+          enum: [startup, scaleup, enterprise, any]
+        companySize:
+          type: string
+          enum: [small, medium, large, any]
+        experienceLevel:
+          type: string
+          enum: [junior, mid, senior, any]
+        additionalKeywords:
+          type: string

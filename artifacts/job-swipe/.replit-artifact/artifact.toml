@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "JobSwipe"
+version = "1.0.0"
+id = "artifacts/job-swipe"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25659
+
+[services.development]
+run = "pnpm --filter @workspace/job-swipe run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/job-swipe", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/job-swipe/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25659"
+BASE_PATH = "/"
